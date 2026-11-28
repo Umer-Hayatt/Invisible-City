@@ -37,7 +37,7 @@ export const initials = (name: string | null | undefined) =>
 export default function UserMenu({ wide = false, profile = false }: { wide?: boolean; profile?: boolean }) {
   const { me } = useMe();
   if (!me) return null;
-  const name = me.displayName || me.email || t(`role.${me.role}`);
+  const name = me.displayName || me.email || (me.isNgo ? t("role.ngo") : t(`role.${me.role}`));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -54,7 +54,7 @@ export default function UserMenu({ wide = false, profile = false }: { wide?: boo
           <>
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate text-sm font-medium text-ink">{name}</span>
-              <span className="block truncate text-xs text-muted">{t(`role.${me.role}`)}</span>
+              <span className="block truncate text-xs text-muted">{(me.isNgo ? t("role.ngo") : t(`role.${me.role}`))}</span>
             </span>
             <ChevronsUpDown size={14} className="text-muted" aria-hidden />
           </>
@@ -64,7 +64,7 @@ export default function UserMenu({ wide = false, profile = false }: { wide?: boo
         <DropdownMenuLabel className="font-normal">
           <div className="truncate text-sm font-medium text-ink">{name}</div>
           {me.email && me.email !== name && <div className="truncate text-xs text-muted">{me.email}</div>}
-          <div className="mt-1 text-xs text-muted">{t(`role.${me.role}`)}</div>
+          <div className="mt-1 text-xs text-muted">{(me.isNgo ? t("role.ngo") : t(`role.${me.role}`))}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {profile && (

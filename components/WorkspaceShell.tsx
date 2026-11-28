@@ -10,6 +10,7 @@ import LanguageSwitch from "@/components/LanguageSwitch";
 import { Logo } from "@/components/Nav";
 import ThemeToggle from "@/components/ThemeToggle";
 import { t, type MessageKey } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import UserMenu from "@/components/UserMenu";
 import type { Role } from "@/lib/roles-list";
 import { SPRING } from "@/lib/motion";
@@ -46,7 +47,10 @@ export const WORKSPACE: Partial<Record<Role, Item[]>> = {
 
 export default function WorkspaceShell({ role, children }: { role: Role; children: ReactNode }) {
   const path = usePathname();
-  const ITEMS = WORKSPACE[role] ?? [];
+  // An NGO has a Business's workspace under its own name.
+  const { me } = useMe();
+  const ngo = role === "office" && !!me?.isNgo;
+  const ITEMS = (WORKSPACE[role] ?? []).map((i) => (ngo && i.label === "business.mine" ? { ...i, label: "business.mineNgo" as const } : i));
   // The longest matching link is the active one, so /admin/reports does not also light up /admin.
   const active = ITEMS.filter((i) => path === i.href || path.startsWith(i.href + "/")).sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
@@ -98,7 +102,7 @@ export default function WorkspaceShell({ role, children }: { role: Role; childre
         <div className="px-2 py-1">
           <Logo />
         </div>
-        <div className="mt-7 px-2.5 text-xs font-medium text-muted">{t(`role.${role}`)}</div>
+        <div className="mt-7 px-2.5 text-xs font-medium text-muted">{ngo ? t("role.ngo") : t(`role.${role}`)}</div>
         <nav aria-label={t("authority.workspace")} className="mt-2 flex flex-col gap-0.5">
           {ITEMS.map((i) => link(i))}
         </nav>
