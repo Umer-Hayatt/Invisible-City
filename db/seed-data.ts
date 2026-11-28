@@ -1,4 +1,4 @@
-import { DEMO_ACCOUNTS, DEMO_AREA, DEMO_BUSINESSES } from "../lib/demo-accounts";
+import { DEMO_ACCOUNTS, DEMO_AREA, DEMO_BUSINESSES, DEMO_NGO } from "../lib/demo-accounts";
 import { constituencyFor, haversineMeters, NEIGHBORHOODS } from "../lib/geo";
 import { computePriority } from "../lib/scoring";
 import { Sql } from "../lib/sql";
@@ -174,14 +174,16 @@ export async function seedDemoData(q: Sql, opts: { now?: Date; photos?: SeedPhot
     [DEMO_ACCOUNTS.authority.name, DEMO_ACCOUNTS.authority.email, DEMO_ACCOUNTS.authority.phone, DEMO_ACCOUNTS.superAdmin.email, now.toISOString(), DEMO_AREA],
   );
 
-  // NGOs: one the Super Admin approved, working in G-9 (it is suggested for G-9's rubbish), and one waiting for the
-  // Super Admin to check its registration number. Neither holds an Issue, so the rest of the Demo is unchanged.
+  // NGOs: one the Super Admin approved, working in G-9 (it is suggested for G-9's rubbish) with the Demo NGO account
+  // as its sign-in, and one waiting for the Super Admin to check its registration number. The NGO gets its own jobs
+  // at the end, so the random story above is unchanged.
   const g9 = NEIGHBORHOODS.find((n) => n.name === DEMO_AREA)!;
-  await q.query(
+  const [ngoRow] = await q.query<{ id: number }>(
     `INSERT INTO offices (name, department_id, sector, lat, lng, is_demo, workers, phone, is_ngo, registration_number, website)
-     VALUES ($1, (SELECT id FROM departments WHERE name = 'Sanitation'), $2, $3, $4, true, 25, $5, true, $6, $7)`,
-    ["Clean Islamabad Trust", DEMO_AREA, g9.lat - 0.002, g9.lng + 0.002, "+92 51 9133330", "ICT-SWD-2019-0412", "https://example.org/clean-islamabad"],
+     VALUES ($1, (SELECT id FROM departments WHERE name = $2), $3, $4, $5, true, 25, $6, true, $7, $8) RETURNING id`,
+    [DEMO_NGO.name, DEMO_NGO.department, DEMO_AREA, g9.lat - 0.002, g9.lng + 0.002, "+92 51 9133330", "ICT-SWD-2019-0412", "https://example.org/clean-islamabad"],
   );
+  await q.query("INSERT INTO office_staff (office_id, email) VALUES ($1, $2)", [ngoRow.id, DEMO_ACCOUNTS[DEMO_NGO.key].email]);
   await q.query(
     `INSERT INTO office_registrations (name, department_id, sector, workers, contact_name, email, phone, is_demo, created_at,
                                        is_ngo, registration_number, website, about)
@@ -327,6 +329,8 @@ export async function seedDemoData(q: Sql, opts: { now?: Date; photos?: SeedPhot
  * - one In progress, for the Business to Mark fixed;
  * - one Fixed, waiting for a Citizen to confirm or reject (the Roads one also has the Demo Citizen's Report);
  * - one Open one with a contract waiting for the Business to accept or decline.
+ * The Demo NGO (Clean Islamabad Trust, Sanitation) gets an Assigned and an In progress clean-up and a volunteer
+ * contract with no price.
  * The Demo Authority, approved for G-9 only, sees all of them and nothing outside G-9.
  */
 async function demoArea(
@@ -424,4 +428,19 @@ async function demoArea(
       ],
     );
   }
+
+  // The Demo NGO: a clean-up it is doing, one it has started, and a volunteer contract (no price) to answer.
+  const [ngoRow] = await q.query<{ id: number }>("SELECT id FROM offices WHERE name = $1 AND is_demo", [DEMO_NGO.name]);
+  const ngo = { id: ngoRow.id, name: DEMO_NGO.name };
+  await add("garbage", "assigned", ngo);
+  await add("garbage", "in_progress", ngo);
+  const volunteer = await add("garbage", "open", ngo);
+  await q.query(
+    `INSERT INTO contracts (issue_id, office_id, authority_id, authority_name, scope, price_pkr, start_date, finish_date, payment_terms, sent_at)
+     VALUES ($1,$2,$3,$4,$5,NULL,$6,$7,$8,$9)`,
+    [
+      volunteer, ngo.id, authorityId, authorityName, "Weekend volunteer clean-up: clear the dumped rubbish, bag it for collection and leave the spot clean.",
+      dateIn(3), dateIn(4), "Volunteer work, no payment. The city lends gloves, bags and a truck for collection.", at(now.getTime() - 2 * 3_600_000),
+    ],
+  );
 }

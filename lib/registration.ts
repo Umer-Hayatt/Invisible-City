@@ -248,3 +248,46 @@ export async function decideRegistration(
 
 /** Thrown inside the transaction so the new Office is rolled back when its email belongs to another Office. */
 class EmailTaken extends Error {}
+
+export type AddNgoInput = RegisterInput & { email: unknown };
+
+/**
+ * The Super Admin adds an NGO directly (one that got in touch outside the app), with the same details an NGO gives
+ * when it registers itself, and the Google email it will sign in with. It is created already approved.
+ */
+export async function addNgo(b: AddNgoInput, demo: boolean): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  const email = String(b.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return { ok: false, error: "invalid_email" };
+  // The NGO's own name stands in for a contact person: offices keep no contact name.
+  const checked = await checkRegistration({ ...b, isNgo: true, isPrivate: false, contactName: String(b.name ?? "").slice(0, 80) });
+  if ("error" in checked) return { ok: false, error: checked.error! };
+  const v = checked.value;
+  const out = await sql()
+    .tx(async (q: Sql) => {
+      const hood = NEIGHBORHOODS.find((n) => n.name === v.sector)!;
+      const id = await addOffice(
+        { name: v.name, departmentId: v.departmentId, sector: v.sector, lat: hood.lat, lng: hood.lng, workers: v.workers, phone: v.phone,
+          isNgo: true, registrationNumber: v.registrationNumber, website: v.website },
+        demo,
+        q,
+      );
+      if (!id) return { ok: false as const, error: "invalid_department" };
+      await q.query(
+        "DELETE FROM office_staff s USING offices o WHERE o.id = s.office_id AND o.revoked_at IS NOT NULL AND o.is_demo = $2 AND lower(s.email) = lower($1)",
+        [email, demo],
+      );
+      if ((await addStaff(id, email, demo, q)) !== "added") throw new EmailTaken();
+      return { ok: true as const, id };
+    })
+    .catch((e) => {
+      if (e instanceof EmailTaken) return { ok: false as const, error: "email_taken" };
+      throw e;
+    });
+  if (out.ok && !demo)
+    await sendQuietly({
+      to: [email],
+      subject: `${v.name} is now an NGO on Civora`,
+      body: `The Civora team added ${v.name} as an NGO. Sign in to Civora with this Google account (${email}) to see the jobs you can offer to take on in ${v.sector}.`,
+    });
+  return out;
+}

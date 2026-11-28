@@ -5,7 +5,10 @@ import { GET as listRegistrations } from "../app/api/offices/registrations/route
 import { POST as authorityDecide } from "../app/api/offices/registrations/[id]/route";
 import { GET as myRegistration, POST as register } from "../app/api/register-office/route";
 import { GET as suggested } from "../app/api/issues/[id]/offices/route";
-import { GET as listNgos } from "../app/api/super-admin/ngos/route";
+import { GET as listNgos, POST as addNgo } from "../app/api/super-admin/ngos/route";
+import { GET as listContracts } from "../app/api/contracts/route";
+import { GET as me } from "../app/api/me/route";
+import { GET as officeJobs } from "../app/api/office/jobs/route";
 import { POST as decideNgo } from "../app/api/super-admin/ngos/[id]/route";
 import { GET as listBusinesses } from "../app/api/super-admin/businesses/route";
 import { setSession } from "../lib/session";
@@ -166,5 +169,55 @@ describe("NGOs in the Demo", () => {
     signInDemo("authority");
     const { offices } = await (await suggested(new Request("http://test/x"), ctx({ id: String(garbage.id) }))).json();
     expect(offices.find((o: { name: string }) => o.name === "Clean Islamabad Trust")).toMatchObject({ is_ngo: true, sector: "G-9" });
+  });
+});
+
+describe("the Super Admin adds an NGO", () => {
+  const add = (over: Record<string, unknown> = {}) =>
+    addNgo(json({ ...ngoForm({ name: "Added Directly Trust", registrationNumber: "SECP-NPO-2022-0042" }), email: "Added.NGO@gmail.com", ...over }));
+
+  it("is for the Super Admin only", async () => {
+    signInAs("city@gov.pk");
+    expect((await add()).status).toBe(403);
+  });
+
+  it("checks the email and the registration number", async () => {
+    signInAs(SUPER_ADMIN);
+    expect(await (await add({ email: "not-an-email" })).json()).toEqual({ error: "invalid_email" });
+    expect(await (await add({ registrationNumber: "" })).json()).toEqual({ error: "invalid_registration_number" });
+  });
+
+  it("creates a working NGO at once, which signs in with that email; the email cannot be used twice", async () => {
+    signInAs(SUPER_ADMIN);
+    app.mail.sent.length = 0;
+    expect((await add()).status).toBe(201);
+    expect(app.mail.sent[0].subject).toBe("Added Directly Trust is now an NGO on Civora");
+    const { ngos } = await (await listNgos()).json();
+    expect(ngos.find((n: { name: string }) => n.name === "Added Directly Trust")).toMatchObject({
+      is_ngo: true, sector: "G-9", registration_number: "SECP-NPO-2022-0042", email: "added.ngo@gmail.com",
+    });
+    expect((await add({ name: "Another" })).status).toBe(409);
+
+    signInAs("added.ngo@gmail.com");
+    expect((await myOffice()).status).toBe(200);
+  });
+});
+
+describe("the Demo NGO account", () => {
+  it("signs in as Clean Islamabad Trust with jobs to do and a volunteer contract to answer", async () => {
+    signInDemo("ngo");
+    const { office } = await (await myOffice()).json();
+    expect(office).toMatchObject({ name: "Clean Islamabad Trust", is_ngo: true });
+    const { jobs: list } = (await (await officeJobs()).json()) as { jobs: { status: string }[] };
+    for (const s of ["assigned", "in_progress"]) expect(list.map((j) => j.status)).toContain(s);
+    const { contracts: mine } = await (await listContracts(new Request("http://test/x"))).json();
+    expect(mine.find((c: { status: string }) => c.status === "sent")).toMatchObject({ price_pkr: null });
+  });
+
+  it("is named an NGO to the screens", async () => {
+    signInDemo("ngo");
+    expect((await (await me()).json()).me).toMatchObject({ role: "office", isNgo: true });
+    signInDemo("office");
+    expect((await (await me()).json()).me.isNgo).toBe(false);
   });
 });

@@ -10,6 +10,7 @@ const LABEL: Record<string, string> = {
   office: t("demo.accountOffice"),
   officeSanitation: t("demo.accountOfficeSanitation"),
   officeElectrical: t("demo.accountOfficeElectrical"),
+  ngo: t("demo.accountNgo"),
   superAdmin: t("demo.accountSuperAdmin"),
 };
 

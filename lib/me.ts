@@ -12,6 +12,8 @@ export interface Me {
   suspended: boolean;
   isDemo: boolean;
   officeId: number | null;
+  /** The Business is an NGO: same work, named NGO on screen. */
+  isNgo?: boolean;
   demoKey: string | null;
 }
 

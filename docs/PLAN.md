@@ -212,4 +212,6 @@ Still to do on this branch (in this order):
 - [x] Super Admin decides NGO registrations on `/super-admin/ngos` (`GET /api/super-admin/ngos`, `POST /api/super-admin/ngos/[id]`); Authorities neither see nor decide them.
 - [x] An approved NGO is a Business of kind NGO: same jobs, contracts and Fixes; NGO tag on Businesses lists, Job requests, My Business (with registration number and website) and the suggested Businesses; NGO filter on the Super Admin's Businesses.
 - [x] Demo: Clean Islamabad Trust (approved, G-9 Sanitation) and Green Hands Foundation (waiting for the Super Admin). Reseed after merging.
+- [x] Super Admin adds an NGO directly (`POST /api/super-admin/ngos`); NGOs page tabs Working / Waiting / Decided, revoke and restore, copy registration link.
+- [x] Demo account "NGO: Clean Islamabad Trust" with its own jobs and a volunteer contract; NGO named as such in the sidebar and account menu.
 - [x] Tests: `tests/ngos.api.test.ts`; English and Urdu text.

@@ -18,7 +18,7 @@ const json = async (r: Response) => r.json();
 describe("the public map and Issue pages", () => {
   it("lists the demo Issues, highest priority first", async () => {
     const { issues } = await json(await listIssues(new Request("http://test/api/issues")));
-    expect(issues.length).toBe(87);
+    expect(issues.length).toBe(90);
     const priorities = issues.map((i: { priority: number }) => i.priority);
     expect(priorities).toEqual([...priorities].sort((a, b) => b - a));
   });
